@@ -31,6 +31,7 @@
           <input
             id="startDate"
             type="date"
+            [min]="today"
             name="startDate"
             [(ngModel)]="startDate"
             required
@@ -43,6 +44,7 @@
             id="endDate"
             type="date"
             name="endDate"
+            [min]="startDate || today"
             [(ngModel)]="endDate"
             required
           />
@@ -118,7 +120,31 @@
 
       <!-- Right: Selected Trip Details -->
       <section class="card details">
-        @if (selectedTrip(); as trip) {
+        @if (loading()) {
+          <div class="loading-state">
+            <div class="loading-banner">
+              <span class="loader-spinner"></span>
+              <div>
+                <strong>Packing your list...</strong>
+                <p>{{ loadingMessage() }}</p>
+              </div>
+            </div>
+
+            <div class="skeleton-line title"></div>
+            <div class="skeleton-line subtitle"></div>
+
+            <div class="categories-grid">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="skeleton-card">
+                  <div class="skeleton-line heading"></div>
+                  <div class="skeleton-line item"></div>
+                  <div class="skeleton-line item short"></div>
+                  <div class="skeleton-line item"></div>
+                </div>
+              }
+            </div>
+          </div>
+        } @else if (selectedTrip(); as trip) {
           <div class="details-header">
             <div>
               <h2>{{ trip.destination }}</h2>

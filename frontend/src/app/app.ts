@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterOutlet } from '@angular/router';
 import { TripService } from './services/trip.service';
@@ -10,11 +10,20 @@ import { PackingListData, TripRecord } from './models/trip.model';
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   private readonly tripService = inject(TripService);
+
+  private readonly loadingMessages = [
+    'Fetching live weather forecast...',
+    'Analyzing destination climate & trip type...',
+    'Building your smart packing checklist with AI...',
+    'Almost ready! Organizing categories...',
+  ];
+  private loadingTimer: ReturnType<typeof setInterval> | null = null;
 
   protected readonly title = signal('TravelPack AI');
   protected readonly loading = signal(false);
+  protected readonly loadingMessage = signal(this.loadingMessages[0]);
   protected readonly error = signal('');
   protected readonly trips = signal<TripRecord[]>([]);
   protected readonly selectedTrip = signal<TripRecord | null>(null);
@@ -25,8 +34,14 @@ export class App implements OnInit {
   endDate = '2026-12-31';
   tripType = 'Leisure';
 
+  today = new Date().toISOString().split('T')[0];
+
   ngOnInit(): void {
     this.loadTrips();
+  }
+
+  ngOnDestroy(): void {
+    this.stopLoadingMessages();
   }
 
   loadTrips(): void {
@@ -47,6 +62,7 @@ export class App implements OnInit {
   generate(): void {
     this.loading.set(true);
     this.error.set('');
+    this.startLoadingMessages();
 
     this.tripService
       .generateTrip({
@@ -60,10 +76,12 @@ export class App implements OnInit {
           this.selectedTrip.set(trip);
           this.checkedItems.set({});
           this.trips.update((current) => [trip, ...current]);
+          this.stopLoadingMessages();
           this.loading.set(false);
         },
         error: () => {
           this.error.set('Failed to generate packing list.');
+          this.stopLoadingMessages();
           this.loading.set(false);
         },
       });
@@ -115,6 +133,23 @@ export class App implements OnInit {
       return JSON.parse(raw) as PackingListData;
     } catch {
       return null;
+    }
+  }
+
+  private startLoadingMessages(): void {
+    this.stopLoadingMessages();
+    let index = 0;
+    this.loadingMessage.set(this.loadingMessages[0]);
+    this.loadingTimer = setInterval(() => {
+      index = (index + 1) % this.loadingMessages.length;
+      this.loadingMessage.set(this.loadingMessages[index]);
+    }, 2200);
+  }
+
+  private stopLoadingMessages(): void {
+    if (this.loadingTimer !== null) {
+      clearInterval(this.loadingTimer);
+      this.loadingTimer = null;
     }
   }
 
