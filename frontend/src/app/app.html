@@ -14,16 +14,41 @@
     <!-- Trip Generator Card -->
     <section class="card form-card">
       <form (ngSubmit)="generate()" class="trip-form">
-        <div class="field">
+        <div class="field destination-field">
           <label for="destination">Destination</label>
-          <input
-            id="destination"
-            type="text"
-            name="destination"
-            [(ngModel)]="destination"
-            placeholder="e.g. Ooty, Goa, Manali"
-            required
-          />
+          <div class="autocomplete-wrap">
+            <input
+              id="destination"
+              type="text"
+              name="destination"
+              [ngModel]="destination"
+              (ngModelChange)="onDestinationInput($event)"
+              (focus)="onDestinationFocus()"
+              (blur)="hideSuggestionsDelayed()"
+              placeholder="e.g. Ooty, Goa, Manali"
+              autocomplete="off"
+              required
+            />
+
+            @if (showSuggestions() && destinationSuggestions().length > 0) {
+              <ul class="suggestions-list" role="listbox">
+                @for (city of destinationSuggestions(); track $index) {
+                  <li
+                    class="suggestion-item"
+                    role="option"
+                    (mousedown)="selectSuggestion(city)"
+                  >
+                    <strong>{{ city.name }}</strong>
+                    @if (city.admin1 || city.country) {
+                      <span class="suggestion-meta">
+                        {{ city.admin1 ? city.admin1 + ', ' : '' }}{{ city.country }}
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         </div>
 
         <div class="field">

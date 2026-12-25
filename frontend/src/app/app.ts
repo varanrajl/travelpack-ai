@@ -1,8 +1,16 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterOutlet } from '@angular/router';
+import { Subject, Subscription, from, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { TripService } from './services/trip.service';
 import { PackingListData, TripRecord } from './models/trip.model';
+
+export interface CitySuggestion {
+  name: string;
+  admin1?: string;
+  country?: string;
+}
 
 @Component({
   imports: [RouterOutlet, FormsModule],
@@ -20,6 +28,8 @@ export class App implements OnInit, OnDestroy {
     'Almost ready! Organizing categories...',
   ];
   private loadingTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly destinationInput$ = new Subject<string>();
+  private suggestionSub: Subscription | null = null;
 
   protected readonly title = signal('TravelPack AI');
   protected readonly loading = signal(false);
@@ -28,6 +38,8 @@ export class App implements OnInit, OnDestroy {
   protected readonly trips = signal<TripRecord[]>([]);
   protected readonly selectedTrip = signal<TripRecord | null>(null);
   protected readonly checkedItems = signal<Record<string, boolean>>({});
+  protected readonly destinationSuggestions = signal<CitySuggestion[]>([]);
+  protected readonly showSuggestions = signal(false);
 
   destination = 'Ooty';
   startDate = '2026-12-28';
@@ -38,10 +50,35 @@ export class App implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadTrips();
+    this.initDestinationAutocomplete();
   }
 
   ngOnDestroy(): void {
     this.stopLoadingMessages();
+    this.suggestionSub?.unsubscribe();
+  }
+
+  onDestinationInput(value: string): void {
+    this.destination = value;
+    this.destinationInput$.next(value);
+  }
+
+  selectSuggestion(city: CitySuggestion): void {
+    this.destination = city.name;
+    this.destinationSuggestions.set([]);
+    this.showSuggestions.set(false);
+  }
+
+  onDestinationFocus(): void {
+    if (this.destinationSuggestions().length > 0) {
+      this.showSuggestions.set(true);
+    }
+  }
+
+  hideSuggestionsDelayed(): void {
+    setTimeout(() => {
+      this.showSuggestions.set(false);
+    }, 150);
   }
 
   loadTrips(): void {
@@ -60,6 +97,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   generate(): void {
+    this.showSuggestions.set(false);
     this.loading.set(true);
     this.error.set('');
     this.startLoadingMessages();
@@ -134,6 +172,30 @@ export class App implements OnInit, OnDestroy {
     } catch {
       return null;
     }
+  }
+
+  private initDestinationAutocomplete(): void {
+    this.suggestionSub = this.destinationInput$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((query) => {
+          const trimmed = query.trim();
+          if (trimmed.length < 2) {
+            return of([] as CitySuggestion[]);
+          }
+          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=5&language=en&format=json`;
+          return from(
+            fetch(url)
+              .then((res) => res.json())
+              .then((data: { results?: CitySuggestion[] }) => data.results ?? [])
+          ).pipe(catchError(() => of([] as CitySuggestion[])));
+        })
+      )
+      .subscribe((results) => {
+        this.destinationSuggestions.set(results);
+        this.showSuggestions.set(results.length > 0);
+      });
   }
 
   private startLoadingMessages(): void {
