@@ -12,7 +12,10 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/trips")
-@CrossOrigin(origins = "http://localhost:4200")
+@CrossOrigin(origins = {
+        "http://localhost:4200",
+        "https://varan-travelpack-ai.vercel.app"
+})
 public class TripController {
 
     private final TripRepository tripRepository;
