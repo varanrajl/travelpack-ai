@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://your-travelpack-backend.onrender.com/api/trips',
+  apiBaseUrl: 'https://travelpack-ai-backend.onrender.com/api/trips',
 };
