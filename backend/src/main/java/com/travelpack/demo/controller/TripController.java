@@ -12,10 +12,13 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/trips")
-@CrossOrigin(origins = {
-        "http://localhost:4200",
-        "https://varan-travelpack-ai.vercel.app"
-})
+@CrossOrigin(
+        origins = {
+                "http://localhost:4200",
+                "https://varan-travelpack-ai.vercel.app"
+        },
+        allowedHeaders = "*"
+)
 public class TripController {
 
     private final TripRepository tripRepository;
@@ -40,19 +43,26 @@ public class TripController {
     ) {}
 
     @GetMapping
-    public List<Trip> getAllTrips() {
-        return tripRepository.findAllByOrderByCreatedAtDesc();
+    public List<Trip> getAllTrips(@RequestHeader("X-Client-Id") String clientId) {
+        return tripRepository.findByClientIdOrderByCreatedAtDesc(clientId);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Trip> getTripById(@PathVariable Long id) {
+    public ResponseEntity<Trip> getTripById(
+            @PathVariable Long id,
+            @RequestHeader("X-Client-Id") String clientId
+    ) {
         return tripRepository.findById(id)
+                .filter(trip -> clientId.equals(trip.getClientId()))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/generate")
-    public Trip generateAndSaveTrip(@RequestBody CreateTripRequest request) {
+    public Trip generateAndSaveTrip(
+            @RequestHeader("X-Client-Id") String clientId,
+            @RequestBody CreateTripRequest request
+    ) {
         String tripType = (request.tripType() == null || request.tripType().isBlank())
                 ? "Leisure"
                 : request.tripType();
@@ -72,6 +82,7 @@ public class TripController {
         );
 
         Trip trip = new Trip();
+        trip.setClientId(clientId);
         trip.setDestination(request.destination());
         trip.setStartDate(request.startDate());
         trip.setEndDate(request.endDate());
@@ -83,11 +94,16 @@ public class TripController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTrip(@PathVariable Long id) {
-        if (!tripRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        tripRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteTrip(
+            @PathVariable Long id,
+            @RequestHeader("X-Client-Id") String clientId
+    ) {
+        return tripRepository.findById(id)
+                .filter(trip -> clientId.equals(trip.getClientId()))
+                .map(trip -> {
+                    tripRepository.delete(trip);
+                    return ResponseEntity.noContent().<Void>build();
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 }
